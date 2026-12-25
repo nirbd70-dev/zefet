@@ -1,6 +1,6 @@
 // Keeps the whole game on the phone so it opens without internet.
 // Change VERSION with every update; the new files are used from the next launch.
-const VERSION = 'zefet-1';
+const VERSION = 'zefet-2';
 const FILES = ['./', 'index.html', 'near-art.js', 'manifest.webmanifest',
   'fonts/karantina-hebrew-700-normal.woff2', 'fonts/karantina-latin-700-normal.woff2',
   'fonts/rubik-hebrew-500-normal.woff2', 'fonts/rubik-latin-500-normal.woff2',

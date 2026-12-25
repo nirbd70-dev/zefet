@@ -192,6 +192,8 @@ function reset(){
 function addObs(type,x,y,cat){const d={block:[36,27],ac:[46,40],barrel:[44,60]}[type];obs.push({type,x,y,w:d[0],h:d[1]});if(cat)cats.push({x:x+d[0]/2,y:y-d[1],vy:0,vx:0,go:0,c:hash(x)>.5?'#f08a24':'#3a3a3a'});return d[0];}
 function addPops(x,y,n,step){for(let i=0;i<n;i++)pops.push({x:x+i*step,y:y-34})}
 function arc(cx,y,k){for(let i=-1;i<=1;i++)pops.push({x:cx+i*48*k,y:y-(i?88:112)})}
+// the longest jump (taken at the last moment, at full power) must end before the next obstacle, with time left to react
+const REACT=.42, safe=(x,drop,up=640)=>x+spd(x)*((up+Math.sqrt(Math.max(0,up*up+3000*drop)))/1500+REACT);
 let sid=2;
 function gen(){
   const d=clamp(genX/17000,0,1),v=spd(genX),last=segs[segs.length-1];
@@ -200,19 +202,22 @@ function gen(){
   let y=clamp(last.y+rnd(-48,64),-170,170);if(wire)y=last.y+rnd(-6,36);
   if(wire){const ry=last.y-46;rails.push({x:genX-150,w:gap+150+66,y:ry,wire:1,base:last.y,end:y,g0:genX,g1:genX+gap});for(let i=0;i<4;i++)pops.push({x:genX+gap*(i+.5)/4,y:ry-30});}
   else if(Math.random()<.6)arc(genX+gap/2,Math.min(y,last.y),1);
-  const x0=genX+gap;let c=x0+v*(wire?.95:.75);
+  const x0=genX+gap;let c=x0+v*(wire?.95:.75),free=wire?safe(x0+66,y-last.y+46):safe(genX,y-last.y);
   const n=1+Math.floor(rnd(0,2.2+d));
   for(let i=0;i<n;i++){
-    const r=Math.random();
+    const r=Math.random(),tar=r>=.79&&genX>3200&&Math.random()<.55;
+    if(r<.62||tar)c=Math.max(c,free);
+    const at=c;
     if(r<.2)c+=addObs('block',c,y);
     else if(r<.36)c+=addObs('ac',c,y,Math.random()<.45);
     else if(r<.46)c+=addObs(d>.15?'barrel':'ac',c,y);
     else if(r<.62){const w=rnd(64,90+60*d);obs.push({type:'tar',x:c,y,w,h:0});if(Math.random()<.5)arc(c+w/2,y,1);c+=w;}
     else if(r<.79){ramps.push({x:c,w:124,h:58,y});for(let k=0;k<4;k++){const t=.22+k*.2,X=c+124+v*t;pops.push({x:X,y:y-58-(720*t-750*t*t)-26});}c+=124+v*.72;}
-    else{const w=rnd(210,330+90*d);rails.push({x:c,w,y:y-44,base:y});if(genX>3200&&Math.random()<.55)obs.push({type:'tar',x:c+26,y,w:w-70,h:0});else addPops(c+50,y-44,3,46);c+=w;}
+    else{const w=rnd(210,330+90*d);rails.push({x:c,w,y:y-44,base:y});if(tar)obs.push({type:'tar',x:c+26,y,w:w-70,h:0});else addPops(c+50,y-44,3,46);c+=w;}
+    free=Math.max(free,r<.62?safe(at,0):r<.79?safe(at+124,58,768):safe(c,44));
     c+=v*rnd(.98,1.35)*(1-.08*d);
   }
-  segs.push({x:x0,w:c-x0,y,id:sid++});genX=c;
+  c=Math.max(c,free);segs.push({x:x0,w:c-x0,y,id:sid++});genX=c;
 }
 const segAt=x=>segs.find(s=>x>=s.x&&x<=s.x+s.w);
 function ground(x){const s=segAt(x);if(!s)return null;for(const r of ramps)if(x>=r.x&&x<=r.x+r.w)return{y:r.y-r.h*(x-r.x)/r.w,ramp:r,s};return{y:s.y,s};}
