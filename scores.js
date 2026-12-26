@@ -2,7 +2,7 @@
 // These two values are public by design; what protects the table is firestore.rules.
 {
 'use strict';
-const CONFIG={projectId:'',apiKey:''};
+const CONFIG={projectId:'zefet-110b0',apiKey:'AIzaSyB8Anbe8UNWJUrMYpeslUKkN1qnf9qIpsA'};
 const T=window.ZEFET_TEST||{}, C=T.config||CONFIG;
 const AUTH=T.auth||'https://identitytoolkit.googleapis.com', TOK=T.token||'https://securetoken.googleapis.com', STORE=T.store||'https://firestore.googleapis.com';
 const TOP=20, MAX=2000000, DOCS=`${STORE}/v1/projects/${C.projectId}/databases/(default)/documents`;
