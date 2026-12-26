@@ -320,16 +320,18 @@ const airLeft=()=>{const h=Math.max(0,p.gy-p.y);return(-p.vy+Math.sqrt(p.vy*p.vy
 /* ---------- input ---------- */
 const can=()=>p.st==='roll'||p.st==='grind'||p.st==='manual'||(p.st==='air'&&p.coy>0);
 const touch=new Map();
-const unswipe=()=>{for(const t of touch.values())t.sw=false;};
+// one touch gives at most one jump: a finger that swiped, or came down in the air, never jumps when it lifts after the landing
 function press(id='k',x=0,y=0){if(mode!=='play')return;touch.set(id,{x,y,x0:x,at:performance.now(),t:0,sw:false,air:p.st==='air'});p.hold=true;if(p.st!=='air')p.ch=0;}
 function release(id='k'){const t=touch.get(id);touch.delete(id);p.hold=touch.size>0;if(!t||mode!=='play'||t.sw)return;
   const tap=performance.now()-t.at<260;
   if(p.st==='air'&&t.air){if(!tap)return;if(p.coy<=0&&airLeft()>.27)spin(t.x0<innerWidth/2);else if(can())pop();else p.buf=.28;return;}
+  if(t.air)return;
   if(can())pop();else if(p.st==='air')p.buf=.15;}
 function swipe(k,id){if(mode!=='play')return;const t=touch.get(id);if(t)t.sw=true;if(can())pop(k);else flip(k);}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}press(e.pointerId,e.clientX,e.clientY);});
 cv.addEventListener('pointermove',e=>{const t=touch.get(e.pointerId);if(!t)return;const now=performance.now();
-  if(now-t.t<120){t.x=e.clientX;t.y=e.clientY;return;}
+  if(now-t.t<120){t.x=e.clientX;t.y=e.clientY;t.m=now;return;}
+  if(now-(t.m||t.at)>220){t.x+=(e.clientX-t.x)*.5;t.y+=(e.clientY-t.y)*.5;t.m=now;} // a thumb that drifts slowly is not a swipe
   const dx=e.clientX-t.x,dy=e.clientY-t.y;if(dx*dx+dy*dy<30*30)return;
   t.x=e.clientX;t.y=e.clientY;t.t=now;
   // eight directions; the four straight ones are a little wider than the diagonals
@@ -368,7 +370,7 @@ function landed(y,rail){
   else{
     if(!p.did&&p.air>.3)addTrick('אולי',40);
     dust(p.x,y,4+hard/160);sfx.land(p.land);
-    if(p.hold&&p.air>.25){p.st='manual';p.man=0;p.ch=1;unswipe();addTrick('מניואל',80);tut(2);}else{p.st='roll';if(p.hold){p.ch=0;unswipe();}}
+    if(p.hold&&p.air>.25){p.st='manual';p.man=0;p.ch=1;addTrick('מניואל',80);tut(2);}else{p.st='roll';if(p.hold)p.ch=0;}
   }
   p.did=null;buzz(6);
   if(p.buf>0){p.buf=0;p.ch=.6;pop();}
