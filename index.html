@@ -74,6 +74,19 @@ dt{font-size:14px;color:#c9c9c9}dd{margin:0;font:700 24px/1.2 Rubik,sans-serif;d
 #rose svg{width:26px;height:26px;fill:none;stroke:var(--sun);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .how{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:7px;font-size:15px;line-height:1.35}
 .how b{font-weight:700;color:#fff}.how span{color:#d8d8d8}
+#board h2{margin-bottom:10px}
+#bList{list-style:none;margin:0 0 6px;padding:0;height:min(46vh,372px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#bList li{position:relative;display:grid;grid-template-columns:34px 1fr auto;align-items:baseline;gap:8px;padding:6px 0 11px;font-weight:700}
+#bList li::after{content:"";position:absolute;bottom:3px;inset-inline-start:0;width:var(--w);height:4px;background:repeating-linear-gradient(270deg,#8d8d8d 0 18px,transparent 18px 28px)}
+#bList li:first-child::after,#bList li.me::after{background:var(--sun)}
+#bList .n{color:#c9c9c9}#bList .w{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bList .s{direction:ltr;font-variant-numeric:tabular-nums}
+#bList li:first-child .w{font:700 34px/1 Karantina,Rubik,sans-serif}#bList li.me .w,#bList li.me .n{color:var(--sun)}
+#bNote{margin:0 0 10px;min-height:22px;font-size:15px;color:#d8d8d8}
+#bForm{margin:0 0 10px}#bForm label{display:block;margin-bottom:6px;font-weight:700}
+#bForm div{display:flex}#bName{flex:1;min-width:0;height:52px;padding:0 14px;border:0;border-radius:0;background:#fff;color:var(--tar);font:700 20px Rubik,sans-serif;-webkit-user-select:text;user-select:text}
+#bName:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}#bForm button{width:96px;background:var(--red);font:700 32px/1 Karantina,Rubik,sans-serif}
+@media(orientation:landscape) and (max-height:620px){#bList{height:28vh}}
 @media(orientation:landscape) and (max-height:620px){.sheet{inset:0 0 0 auto;width:340px;overflow:auto;padding:14px 18px;animation:none}#hint{bottom:auto;top:12px;font-size:26px}.how{gap:4px}#rose div{min-height:46px}#gear{gap:8px}#decks button{height:92px;width:32px}#tees{grid-template-columns:repeat(3,40px);gap:2px 4px}#duel{top:8px;width:340px}#city button{min-height:40px;font-size:32px}#tees button{width:40px}#decks button{height:92px}#decks canvas{width:24px;height:84px}#tees button{height:44px}#tees canvas{width:38px;height:38px}.big{font-size:46px}}
 @media(min-width:760px) and (min-height:621px){.sheet{width:460px;inset:auto auto 0 50%;transform:translateX(-50%);animation:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -95,7 +108,7 @@ dt{font-size:14px;color:#c9c9c9}dd{margin:0;font:700 24px/1.2 Rubik,sans-serif;d
   <div id="gear"><div id="decks" role="group" aria-label="בחירת קרש"></div><div id="tees" role="group" aria-label="בחירת חולצה"></div></div>
   <p id="deckName"></p>
   <button class="go" id="bGo">יאללה לגג</button>
-  <div class="row"><button class="link" id="bHow">איך משחקים</button><button class="link" id="bInstall" hidden>התקנה</button><span id="best"></span></div>
+  <div class="row"><button class="link" id="bHow">איך משחקים</button><button class="link" id="bInstall" hidden>התקנה</button><button class="link" id="bBoard" hidden>הטבלה</button><span id="best"></span></div>
 </section>
 <section class="sheet" id="how" hidden>
   <h2>הכול באגודל אחד</h2>
@@ -119,10 +132,19 @@ dt{font-size:14px;color:#c9c9c9}dd{margin:0;font:700 24px/1.2 Rubik,sans-serif;d
   <dl><div><dt>שיא</dt><dd id="oBest"></dd></div><div><dt>קומבו גדול</dt><dd id="oCombo"></dd></div><div><dt>ארטיקים</dt><dd id="oPops"></dd></div></dl>
   <p id="news" hidden></p>
   <button class="go" id="bAgain">עוד סיבוב</button>
-  <button class="link" id="bMenu">לתפריט</button>
+  <div class="row"><button class="link" id="bMenu">לתפריט</button><button class="link" id="bBoard2" hidden>הטבלה</button></div>
+</section>
+<section class="sheet" id="board" hidden>
+  <h2>מי שולט בזפת</h2>
+  <form id="bForm" hidden><label for="bName">הכינוי שלך, כולם יראו אותו</label>
+    <div><input id="bName" maxlength="12" autocomplete="off" enterkeyhint="done"><button>שמירה</button></div></form>
+  <ol id="bList" tabindex="0" aria-label="טבלת השיאים"></ol>
+  <p id="bNote" role="status"></p>
+  <div class="row"><button class="link" id="bClose">חזרה</button><button class="link" id="bRename">החלפת כינוי</button></div>
 </section>
 
 <script src="near-art.js"></script>
+<script src="scores.js"></script>
 <script>
 {
 'use strict';
@@ -891,7 +913,7 @@ function frame(now){
 
 /* ---------- screens ---------- */
 function hud(){[...$('lives').children].forEach((e,i)=>e.classList.toggle('off',i>=lives));}
-const show=id=>{for(const s of['menu','how','pause','over'])$(s).hidden=s!==id;};
+const show=id=>{for(const s of['menu','how','pause','over','board'])$(s).hidden=s!==id;};
 const HINT2=['החליקו באלכסון: וריאל פליפ','הקישו באוויר בשמאל: בקסייד 180'];
 function tut2(i){if(save.tut<4||save.t2!==i)return;save.t2++;store();hint();}
 const HINT=['החזיקו ושחררו: אולי','החליקו לצד: פליפ','נחיתה עם אצבע לחוצה: מניואל','קפצו על צינור או כבל: גריינד'];
@@ -907,6 +929,31 @@ function finish(){
   const nx=DECKS.find(d=>d[3]>save.total),n=$('news');n.hidden=!won.length&&!nx;n.textContent=won.length?'קרש חדש נפתח: '+won.map(d=>d[0]).join(', '):nx?'עוד '+fmt(nx[3]-save.total)+' נקודות לקרש '+nx[0]:'';
   if(newTee){n.hidden=false;n.textContent='ניצחת את נהוראי. חולצה חדשה: '+newTee;}
   $('hint').hidden=$('duel').hidden=true;show('over');
+  if(BOARD.on)BOARD.push(save.best).catch(()=>{});
+}
+/* ---------- shared score table (network part is in scores.js) ---------- */
+let from='menu';
+function rows(top){
+  const max=top.length?top[0].score:1;
+  $('bList').replaceChildren(...top.map((r,i)=>{const li=document.createElement('li');if(r.id===BOARD.uid)li.className='me';li.style.setProperty('--w',Math.max(6,r.score/max*100)+'%');
+    for(const[c,t,e]of[['n',i+1,'span'],['w',r.name,'bdi'],['s',fmt(r.score),'span']]){const x=document.createElement(e);x.className=c;x.textContent=t;li.append(x);}return li;}));
+}
+const nameForm=on=>{$('bForm').hidden=!on;$('bRename').hidden=on;$('bName').value=BOARD.name;};
+async function showScores(){
+  rows(BOARD.saved);$('bNote').textContent='טוען תוצאות';
+  let sent=true;try{await BOARD.push(save.best);}catch(e){sent=false;}
+  try{
+    const top=await BOARD.load();rows(top);const mine=top.some(r=>r.id===BOARD.uid);
+    $('bNote').textContent=!sent?'השיא שלך עוד לא נשלח. ננסה שוב בפעם הבאה':!top.length?'עוד אין תוצאות. המקום הראשון פנוי':BOARD.name&&save.best&&!mine?'השיא שלך: '+fmt(save.best)+'. עוד '+fmt(top[top.length-1].score-save.best+1)+' נקודות לטבלה':'';
+  }catch(e){$('bNote').textContent=BOARD.saved.length?'אין חיבור כרגע. אלה התוצאות האחרונות שנשמרו':'אין חיבור כרגע. נסו שוב כשיש אינטרנט';}
+}
+const openBoard=f=>{from=f;nameForm(!BOARD.name);show('board');showScores();};
+if(BOARD.on){
+  $('bBoard').hidden=$('bBoard2').hidden=false;
+  $('bBoard').onclick=()=>openBoard('menu');$('bBoard2').onclick=()=>openBoard('over');
+  $('bClose').onclick=()=>show(from);$('bRename').onclick=()=>{nameForm(true);$('bName').focus();};
+  $('bForm').onsubmit=e=>{e.preventDefault();if(!BOARD.setName($('bName').value)){$('bNote').textContent='צריך לכתוב כינוי';return;}$('bName').blur();nameForm(false);showScores();};
+  const sync=()=>BOARD.push(save.best).catch(()=>{});addEventListener('online',sync);sync();
 }
 function decks(){
   if(save.total<DECKS[save.deck][3])save.deck=0;
