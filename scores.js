@@ -5,7 +5,7 @@
 const CONFIG={projectId:'zefet-110b0',apiKey:'AIzaSyB8Anbe8UNWJUrMYpeslUKkN1qnf9qIpsA'};
 const T=window.ZEFET_TEST||{}, C=T.config||CONFIG;
 const AUTH=T.auth||'https://identitytoolkit.googleapis.com', TOK=T.token||'https://securetoken.googleapis.com', STORE=T.store||'https://firestore.googleapis.com';
-const TOP=20, MAX=2000000, DOCS=`${STORE}/v1/projects/${C.projectId}/databases/(default)/documents`;
+const TOP=20, MAX=10000000, DOCS=`${STORE}/v1/projects/${C.projectId}/databases/(default)/documents`;
 const me={name:'',uid:'',refresh:'',sentName:'',sentBest:0,top:[]};
 try{Object.assign(me,JSON.parse(localStorage.getItem('zefet-board')||'{}'))}catch(e){}
 const keep=()=>{try{localStorage.setItem('zefet-board',JSON.stringify(me))}catch(e){}};

@@ -8,7 +8,7 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 12
         && request.resource.data.score is int
-        && request.resource.data.score >= 1 && request.resource.data.score <= 2000000
+        && request.resource.data.score >= 1 && request.resource.data.score <= 10000000
         && (resource == null || request.resource.data.score >= resource.data.score);
     }
   }

@@ -83,6 +83,7 @@ dt{font-size:14px;color:#c9c9c9}dd{margin:0;font:700 24px/1.2 Rubik,sans-serif;d
 #bList .n{color:#c9c9c9}#bList .w{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #bList .s{direction:ltr;font-variant-numeric:tabular-nums}
 #bList li:first-child .w{font:700 34px/1 Karantina,Rubik,sans-serif}#bList li.me .w,#bList li.me .n{color:var(--sun)}
+#fresh{max-height:100%;overflow-y:auto}#fresh h2{margin-bottom:14px}#fresh ul{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:13px}#fresh b{display:block;font:700 30px/1 Karantina,Rubik,sans-serif;color:var(--sun);margin-bottom:3px}#fresh li{line-height:1.35}
 #bNote{margin:0 0 10px;min-height:22px;font-size:15px;color:#d8d8d8}
 #bForm{margin:0 0 10px}#bForm label{display:block;margin-bottom:6px;font-weight:700}
 #bForm div{display:flex}#bName{flex:1;min-width:0;height:52px;padding:0 14px;border:0;border-radius:0;background:#fff;color:var(--tar);font:700 20px Rubik,sans-serif;-webkit-user-select:text;user-select:text}
@@ -110,6 +111,16 @@ dt{font-size:14px;color:#c9c9c9}dd{margin:0;font:700 24px/1.2 Rubik,sans-serif;d
   <p id="deckName"></p>
   <button class="go" id="bGo">יאללה לגג</button>
   <div class="row"><button class="link" id="bHow">איך משחקים</button><button class="link" id="bInstall" hidden>התקנה</button><button class="link" id="bBoard" hidden>הטבלה</button><span id="best"></span></div>
+</section>
+<section class="sheet" id="fresh" role="dialog" aria-labelledby="freshT" hidden>
+  <h2 id="freshT">מה חדש בזפת</h2>
+  <ul>
+    <li><b>נהיה מהיר</b>אחרי הדקה הראשונה המהירות ממשיכה לעלות והמכשולים מצטופפים</li>
+    <li><b>קומבו עד <bdi>×10</bdi></b>המכפיל נעצר בעשר, אז כדאי לנחות ולהתחיל קומבו חדש</li>
+    <li><b>הטבלה פתוחה עד 10 מיליון</b>השיאים שלכם נשארו, ועכשיו אפשר לעבור גם את שני המיליון</li>
+    <li><b>הטיילת תוקנה</b>נפילה לפני הטיילת בנתניה כבר לא תוקעת את המשחק</li>
+  </ul>
+  <button class="go" id="bFresh">סגור, יאללה</button>
 </section>
 <section class="sheet" id="how" hidden>
   <h2>הכול באגודל אחד</h2>
@@ -156,8 +167,11 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const INK='#141414', fmt=n=>Math.round(n).toLocaleString('en-US');
 
 /* ---------- saved progress ---------- */
-const save={best:0,total:0,deck:0,tee:0,tut:0,t2:0,mute:0,city:0,neo:0};
-try{Object.assign(save,JSON.parse(localStorage.getItem('zefet')||'{}'))}catch(e){}
+const save={best:0,total:0,deck:0,tee:0,tut:0,t2:0,mute:0,city:0,neo:0,seen:0};
+let back=false; // has this phone played before?
+try{const old=localStorage.getItem('zefet');back=!!old;Object.assign(save,JSON.parse(old||'{}'))}catch(e){}
+// What's new: raise NEWS and rewrite the list in #fresh with every update. Shown once per phone, only to returning players.
+const NEWS=1;
 const store=()=>{try{localStorage.setItem('zefet',JSON.stringify(save))}catch(e){}};
 
 /* ---------- decks: [name, base, stripe, total points needed] ---------- */
@@ -226,7 +240,10 @@ const cam={x:0,y:0,m:0,z:1,ref:0,shake:0};
 const WORD_W=395, WORD_H=262;
 const ch=()=>({v:0,a:0,z:0,t:1,d:1});
 let segs,obs,rails,ramps,pops,cats,parts,genX,p,mode='menu',score,lives,popN,bestCombo,combo,shown,time=0,slow=1,overT=0,race=null,promX=0,newTee='';
-const spd=x=>285+Math.min(155,Math.max(0,x)/120);
+// The first ~50 seconds climb from 285 to 440. Then "hard" goes from 0 to 1 until about minute 4: faster, denser, less time to react.
+const HARD={from:18600,len:105000,speed:190,react:.17,dense:.24}, TOPX=10;
+const hard=x=>clamp((x-HARD.from)/HARD.len,0,1);
+const spd=x=>285+Math.min(155,Math.max(0,x)/120)+HARD.speed*hard(x);
 const REACH=.85;
 function reset(){
   segs=[{x:0,w:WORD_W,y:-WORD_H,word:1,id:0},{x:WORD_W,w:1560,y:0,id:1}];
@@ -243,10 +260,10 @@ function addObs(type,x,y,cat){const d={block:[36,27],ac:[46,40],barrel:[44,60],c
 function addPops(x,y,n,step){for(let i=0;i<n;i++)pops.push({x:x+i*step,y:y-34})}
 function arc(cx,y,k){for(let i=-1;i<=1;i++)pops.push({x:cx+i*48*k,y:y-(i?88:112)})}
 // the longest jump (taken at the last moment, at full power) must end before the next obstacle, with time left to react
-const REACT=.42, safe=(x,drop,up=640)=>x+spd(x)*((up+Math.sqrt(Math.max(0,up*up+3000*drop)))/1500+REACT);
+const REACT=.42, safe=(x,drop,up=640)=>x+spd(x)*((up+Math.sqrt(Math.max(0,up*up+3000*drop)))/1500+REACT-HARD.react*hard(x));
 let sid=2;
 function gen(){
-  const d=clamp(genX/17000,0,1),v=spd(genX),last=segs[segs.length-1];
+  const d=clamp(genX/17000,0,1),hd=hard(genX),v=spd(genX),last=segs[segs.length-1];
   const prom=save.city===1&&genX>promX,wire=!prom&&genX>2600&&Math.random()<.3;
   const gap=wire?v*REACH*rnd(1.35,1.75):v*REACH*rnd(.34,.44+.2*d);
   let y=clamp(last.y+rnd(-48,64),-170,170);if(wire)y=last.y+rnd(-6,36);
@@ -266,7 +283,7 @@ function gen(){
     else if(r<.79){ramps.push({x:c,w:124,h:58,y,prom});for(let k=0;k<4;k++){const t=.22+k*.2,X=c+124+v*t;pops.push({x:X,y:y-58-(720*t-750*t*t)-26});}c+=124+v*.72;}
     else{const w=rnd(210,330+90*d);rails.push({x:c,w,y:y-44,base:y,prom});if(tar)obs.push({type:'tar',x:c+26,y,w:w-70,h:0});else addPops(c+50,y-44,3,46);c+=w;}
     free=Math.max(free,r<.62?safe(at,0):r<.79?safe(at+124,58,768):safe(c,44));
-    c+=v*rnd(.98,1.35)*(1-.08*d);
+    c+=v*rnd(.98,1.35)*(1-.08*d-HARD.dense*hd);
   }
   c=Math.max(c,free);if(prom){race.x1=c+v*.6;race.y=y;c+=v*2.4;promX=c+8500;}
   segs.push({x:x0,w:c-x0,y,id:sid++,prom});genX=c;
@@ -295,7 +312,8 @@ function addTrick(name,pts){
   if(!combo)combo={pts:0,n:0,seen:{},t:0};
   const r=combo.seen[name]||0;combo.seen[name]=r+1;combo.pts+=pts/(1+r);combo.n++;combo.t=0;say(name);
 }
-function bank(){if(!combo)return;const s=combo.pts*combo.n;score+=s;bestCombo=Math.max(bestCombo,s);if(combo.n>1){shown.sub='+'+fmt(s);shown.st=0;sfx.bank(combo.n);}combo=null;}
+const times=()=>Math.min(TOPX,combo.n);
+function bank(){if(!combo)return;const s=combo.pts*times();score+=s;bestCombo=Math.max(bestCombo,s);if(combo.n>1){shown.sub='+'+fmt(s);shown.st=0;sfx.bank(combo.n);}combo=null;}
 function pop(kind){
   const onRamp=p.slope>.1,pw=kind?Math.max(.9,.74+.26*p.ch):.74+.26*p.ch;
   p.vy=-640*pw*(onRamp?1.2:1);p.st='air';p.y-=1;untrick();p.did=null;p.coy=0;p.ch=0;p.rail=null;p.yaw=0;p.air=0;p.popT=0;
@@ -359,7 +377,7 @@ function bail(why){
 function recover(){
   if(lives<=0){finish();return;}
   let s=segAt(p.x);
-  if(!s||p.y>s.y+30||s.x+s.w-p.x<240){s=segs.find(q=>q.x>p.x);p.x=s.x+50;p.y=s.y-190;p.gy=s.y;p.vy=0;p.st='air';}else{p.y=s.y;p.st='roll';}
+  if(!s||p.y>s.y+30||s.x+s.w-p.x<240){s=segs.find(q=>q.x>p.x)||s||segs[segs.length-1];p.x=s.x+50;p.y=s.y-190;p.gy=s.y;p.vy=0;p.st='air';}else{p.y=s.y;p.st='roll';}
   obs=obs.filter(o=>o.x+o.w<p.x-60||o.x>p.x+430);
   p.inv=2;p.v=spd(p.x)*.8;p.rot=0;untrick();still(p.B);p.did=null;p.pitch=0;p.yaw=0;p.b=null;p.cr=0;
 }
@@ -382,7 +400,7 @@ function duel(){
   const n=race;n.t+=dtR;n.tt+=dtR;n.pt+=dtR;
   if(n.st==='wait'){if(p.x>n.x-235&&p.st!=='bail'){n.st='on';n.me0=score;say('עד הקיוסק');talk('מי עם יותר נקודות?',2.6);sfx.horn();$('duel').hidden=false;}return;}
   if(n.st==='on'){
-    n.mine=score-n.me0+(combo?combo.pts*combo.n:0);const k=clamp((n.x-n.x0)/(n.x1-n.x0),0,1);
+    n.mine=score-n.me0+(combo?combo.pts*times():0);const k=clamp((n.x-n.x0)/(n.x1-n.x0),0,1);
     if(n.h>=0&&(obs.some(o=>o.x>n.x&&o.x-n.x<58)||n.pt>2.6&&k<.95)){n.vh=-440;n.h=-.1;n.plus=Math.max(60,Math.round((n.goal*k*rnd(.85,1.1)-n.his)/10)*10);n.his=Math.min(n.goal,n.his+n.plus);n.pt=0;}
     if(k>.78&&!n.near){n.near=1;talk('Allez, allez !');}
     if(p.x>n.x1){
@@ -885,7 +903,7 @@ function draw(dt){
     if(sp.length>1&&shown.txt.length>9&&!land){const c=sp.length>2?2:1;L=[sp.slice(0,c).join(' '),sp.slice(c).join(' ')];if(sp.length===3&&!/\d/.test(sp[1]))L=[sp[0],sp.slice(1).join(' ')];}
     let fs=land?170:L.length>1?165:250;g.font=F(fs);const w=Math.max(...L.map(t=>g.measureText(t).width));fs=Math.min(fs,fs*VW*.93/w);
     const by=cam.y+VH*(land?.42:.355);g.translate(cx,by);g.scale(sc,sc);g.font=F(fs);L.forEach((t,i)=>g.fillText(t,0,-(L.length-1-i)*fs*.74));
-    if(combo&&combo.n>0&&p.st!=='bail'){g.font='700 34px Rubik,sans-serif';g.direction='ltr';g.fillText(fmt(combo.pts)+(combo.n>1?'  ×'+combo.n:''),0,44);}
+    if(combo&&combo.n>0&&p.st!=='bail'){g.font='700 34px Rubik,sans-serif';g.direction='ltr';g.fillText(fmt(combo.pts)+(combo.n>1?'  ×'+times()+(combo.n>=TOPX?' MAX':''):''),0,44);}
     g.restore();
   }
   if(shown.sub&&shown.st<1.3&&!combo&&mode==='play'){g.save();g.globalAlpha=clamp((1.3-shown.st)/.3,0,1);g.fillStyle=pal.word;g.textAlign='center';g.direction='ltr';g.font='700 50px Rubik,sans-serif';g.fillText(shown.sub,cam.x+VW/2,cam.y+VH*(land?.42:.355)+58-(calm?0:Math.min(shown.st,.3)*30));g.restore();}
@@ -916,7 +934,7 @@ function frame(now){
 
 /* ---------- screens ---------- */
 function hud(){[...$('lives').children].forEach((e,i)=>e.classList.toggle('off',i>=lives));}
-const show=id=>{for(const s of['menu','how','pause','over','board'])$(s).hidden=s!==id;};
+const show=id=>{for(const s of['menu','fresh','how','pause','over','board'])$(s).hidden=s!==id;};
 const HINT2=['החליקו באלכסון: וריאל פליפ','הקישו באוויר בשמאל: בקסייד 180'];
 function tut2(i){if(save.tut<4||save.t2!==i)return;save.t2++;store();hint();}
 const HINT=['החזיקו ושחררו: אולי','החליקו לצד: פליפ','נחיתה עם אצבע לחוצה: מניואל','קפצו על צינור או כבל: גריינד'];
@@ -1031,7 +1049,8 @@ if(iOS&&!inApp)$('bInstall').hidden=false;
 $('bInstall').onclick=()=>{if(ask){ask.prompt();ask=null;$('bInstall').hidden=true;}else $('deckName').textContent='באייפון: כפתור השיתוף, ואז "הוספה למסך הבית"';};
 
 document.fonts&&document.fonts.load('700 80px Karantina','זפת');
-icon();menu();requestAnimationFrame(frame);
+icon();menu();if(back&&save.seen<NEWS)show('fresh');else if(save.seen<NEWS){save.seen=NEWS;}
+$('bFresh').onclick=()=>{save.seen=NEWS;store();show('menu');$('bGo').focus({preventScroll:true});};requestAnimationFrame(frame);
 window.zefet={get p(){return p},get race(){return race},get sharp(){return sharp.k},get s(){return{segs,obs,rails,ramps,score,lives,mode,combo,cam}},press,release,swipe,spin,nameOf,MV,PAL:i=>{pal=PAL[i]},set(o){Object.assign(p,o)},sim(sec,bot){for(let i=0;i<sec*120&&mode==='play';i++){bot&&bot(p,obs,rails,segs,ramps);step(1/120);if(i%30===0)world();}}};
 }
 </script>
