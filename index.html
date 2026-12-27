@@ -115,7 +115,7 @@ dt{font-size:14px;color:#c9c9c9}dd{margin:0;font:700 24px/1.2 Rubik,sans-serif;d
 <section class="sheet" id="fresh" role="dialog" aria-labelledby="freshT" hidden>
   <h2 id="freshT">מה חדש בזפת</h2>
   <ul>
-    <li><b>מוזיקה חדשה</b>דראם אנד בייס על הגגות ו־UKG בנתניה, והדרופ נופל בנחיתה הראשונה</li>
+    <li><b>מוזיקה חדשה</b>שלושה קטעים שמתחלפים באקראי תוך כדי משחק. ככל שהקומבו גדל, הסאונד נפתח</li>
     <li><b>נהיה מהיר</b>אחרי הדקה הראשונה המהירות ממשיכה לעלות והמכשולים מצטופפים</li>
     <li><b>קומבו עד <bdi>×10</bdi></b>המכפיל נעצר בעשר, אז כדאי לנחות ולהתחיל קומבו חדש</li>
     <li><b>הטבלה פתוחה עד 10 מיליון</b>השיאים שלכם נשארו, ועכשיו אפשר לעבור גם את שני המיליון</li>
@@ -171,7 +171,7 @@ const save={best:0,total:0,deck:0,tee:0,tut:0,t2:0,mute:0,city:0,neo:0,seen:0};
 let back=false; // has this phone played before?
 try{const old=localStorage.getItem('zefet');back=!!old;Object.assign(save,JSON.parse(old||'{}'))}catch(e){}
 // What's new: raise NEWS and rewrite the list in #fresh with every update. Shown once per phone, only to returning players.
-const NEWS=2;
+const NEWS=3;
 const store=()=>{try{localStorage.setItem('zefet',JSON.stringify(save))}catch(e){}};
 
 /* ---------- decks: [name, base, stripe, total points needed] ---------- */
@@ -999,7 +999,7 @@ const icon=()=>{$('bSound').innerHTML='<svg viewBox="0 0 24 24">'+(save.mute?ICO
 $('bSound').onclick=()=>{save.mute=save.mute?0:1;store();icon();audio();if(AC){master.gain.setTargetAtTime(save.mute?0:.8,AC.currentTime,.02);mus.gain.setTargetAtTime(save.mute?0:1,AC.currentTime,.02);}};
 
 /* ---------- sound: effects are synthesised, the music is recorded loops ---------- */
-let AC,master,mus,musLP,acidLP,noise,rollG,rollF;
+let AC,master,mus,musLP,acidLP,acidPk,noise,rollG,rollF;
 function audio(){
   if(AC){AC.resume();return;}
   try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
@@ -1007,7 +1007,7 @@ function audio(){
   const cmp=AC.createDynamicsCompressor(),fx=AC.createGain();fx.gain.value=.55;cmp.connect(fx);fx.connect(out);master=AC.createGain();master.gain.value=save.mute?0:.8;master.connect(cmp);
   noise=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   musLP=AC.createBiquadFilter();musLP.type='lowpass';musLP.frequency.value=1500;musLP.Q.value=.5;mus=AC.createGain();mus.gain.value=save.mute?0:1;musLP.connect(mus);mus.connect(out);
-  acidLP=AC.createBiquadFilter();acidLP.type='lowpass';acidLP.frequency.value=900;acidLP.Q.value=1;acidLP.connect(musLP);
+  acidLP=AC.createBiquadFilter();acidLP.type='lowpass';acidLP.frequency.value=900;acidLP.Q.value=1;acidPk=AC.createBiquadFilter();acidPk.type='peaking';acidPk.frequency.value=600;acidPk.Q.value=2;acidPk.gain.value=0;acidLP.connect(acidPk);acidPk.connect(musLP);
   const n=AC.createBufferSource();n.buffer=noise;n.loop=true;rollF=AC.createBiquadFilter();rollF.type='bandpass';rollF.Q.value=.8;rollG=AC.createGain();rollG.gain.value=0;n.connect(rollF);rollF.connect(rollG);rollG.connect(master);n.start();
   music.wire();AC.resume();
 }
@@ -1026,36 +1026,55 @@ const sfx={
   meow:S_(t=>{tone(t,.12,620,980,.07,'sawtooth');tone(t+.12,.2,980,520,.07,'sawtooth')}),
   roll(){if(!AC)return;const on=mode==='play',a=p.st==='grind',r=p.st==='roll'||p.st==='manual',t=AC.currentTime;rollG.gain.setTargetAtTime(on&&(a||r)?(a?.2:.13):0,t,.02);rollF.frequency.setTargetAtTime(a?3100:520+p.v*.6,t,.03);}
 };
-/* music: loops recorded at 170 bpm (files in audio/). All of them run together from the same instant, and the game only
-   opens and closes them, so a change always lands on the beat. Each file holds .1 s of its own end before the loop starts. */
-const LOOPS={menu:8,roofs:16,'roofs-acid':16,netanya:16,'netanya-acid':16},BARS=240/170;
-const SCENES={menu:['menu'],roofs:['roofs','roofs-acid'],netanya:['netanya','netanya-acid']};
-const music={raw:{},buf:{},gain:{},src:[],t0:0,scene:'',dropped:false,ready:false,
+/* music: loops recorded at 170 bpm (files in audio/). Three songs in three different scales, each with a rooftops part, a Netanya
+   part and a separate acid part. Everything is counted from one instant (t0), so every change lands on the beat.
+   Each file holds .1 s of its own end before the loop starts. The next song is drawn at random in
+   advance, so only two songs are kept unpacked. It comes in when something changes: a new run, a race that starts or ends,
+   a fall, or the sky moving on to the next time of day. */
+const SONGS=['','2','3'],BARS=240/170;
+const other=i=>(i+1+Math.floor(Math.random()*(SONGS.length-1)))%SONGS.length; // any song but this one
+const setOf=i=>['roofs','netanya'].flatMap(c=>[c+SONGS[i],c+SONGS[i]+'-acid']);
+const music={raw:{},buf:{},busy:{},on:{},t0:0,scene:'',song:Math.floor(Math.random()*SONGS.length),next:0,last:0,was:null,dropped:false,hear:-1,
  async load(){ // fetched after the game is on screen; without them the game simply plays with its sounds only
-  await Promise.all([...Object.keys(LOOPS),'drop'].map(async n=>{try{
-    this.raw[n]=await fetch('audio/'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();});
-    if(AC)await this.decode(n);}catch(e){}}));},
- decode(n){const d=this.raw[n];if(!d)return;delete this.raw[n];return new Promise(ok=>AC.decodeAudioData(d,b=>{this.buf[n]=b;this.ready=Object.keys(LOOPS).every(k=>this.buf[k]);ok();},()=>ok()));},
- wire(){for(const n in LOOPS){const a=this.gain[n]=AC.createGain();a.gain.value=0;a.connect(n.endsWith('acid')?acidLP:musLP);}for(const n in this.raw)this.decode(n);},
- run(t){ // start every loop from its first beat
-  for(const q of this.src){q.g.gain.setTargetAtTime(0,t,.006);q.s.stop(t+.06);}
-  this.src=Object.keys(LOOPS).map(n=>{const s=AC.createBufferSource(),g=AC.createGain();s.buffer=this.buf[n];s.loop=true;s.loopStart=.1;s.loopEnd=.1+LOOPS[n]*BARS;s.connect(g);g.connect(this.gain[n]);s.start(t,.1);return{s,g};});this.t0=t;},
- to(scene,t,k){this.scene=scene;for(const n in this.gain){const q=this.gain[n].gain;q.cancelScheduledValues(AC.currentTime);q.setTargetAtTime(SCENES[scene].includes(n)?1:0,t,k);}},
+  this.next=other(this.song);for(const n of['menu','drop',...setOf(this.song),...setOf(this.next),...setOf(3-this.song-this.next)]){try{
+    this.raw[n]=await fetch('audio/'+n+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();});}catch(e){}this.unpack();}},
+ unpack(){ // keep what is needed now, drop the rest
+  if(!AC)return;const need=['menu','drop',...setOf(this.song),...setOf(this.next)];
+  for(const n of need)if(this.raw[n]&&!this.buf[n]&&!this.busy[n]){this.busy[n]=1;const done=b=>{delete this.busy[n];if(b)this.buf[n]=b;};AC.decodeAudioData(this.raw[n].slice(0),done,()=>done());}
+  for(const n in this.buf)if(!need.includes(n)&&!this.on[n])delete this.buf[n];},
+ wire(){this.unpack();},
+ has(i){return setOf(i).every(n=>this.buf[n]);},
+ to(scene,t,k){ // bring in the parts of this scene at time t, and let the others go
+  this.scene=scene;const want=scene==='menu'?['menu']:[scene,scene+'-acid'];
+  for(const n in this.on)if(!want.includes(n)||this.on[n].t0!==this.t0){const v=this.on[n];v.g.gain.cancelScheduledValues(AC.currentTime);v.g.gain.setTargetAtTime(0,t,k);v.s.stop(t+k*8+.05);delete this.on[n];}
+  for(const n of want)if(!this.on[n]&&this.buf[n]){const s=AC.createBufferSource(),g=AC.createGain(),L=(n==='menu'?8:16)*BARS;s.buffer=this.buf[n];s.loop=true;s.loopStart=.1;s.loopEnd=.1+L;
+    g.gain.setValueAtTime(0,AC.currentTime);g.gain.setTargetAtTime(1,t,k);s.connect(g);g.connect(n.endsWith('acid')?acidLP:musLP);s.start(t,.1+Math.max(0,t-this.t0)%L);this.on[n]={s,g,t0:this.t0};}},
+ turn(){if(!this.has(this.next))return false;this.song=this.next;this.next=other(this.song);return true;},
+ hit(t){if(!this.buf.drop)return;const s=AC.createBufferSource();s.buffer=this.buf.drop;s.connect(musLP);s.start(t);},
  tick(){
-  if(!AC||AC.state!=='running'||!this.ready)return;const t=AC.currentTime;
-  const play=mode==='play'||mode==='pause';
+  if(!AC||AC.state!=='running'||!this.buf.menu||!this.has(this.song))return;const t=AC.currentTime;
+  const play=mode==='play'||mode==='pause',at=c=>c+SONGS[this.song];
   if(!play||p.st!=='air'&&p.x<=WORD_W)this.dropped=false;
-  const racing=race&&race.st==='on',want=!this.dropped?'menu':save.city&&!racing?'netanya':'roofs';
-  if(!this.scene){this.run(t+.02);this.to('menu',t+.02,.4);}
-  // the drop: the first landing after rolling off the big word
-  if(play&&!this.dropped&&p.x>WORD_W&&p.st!=='air'){this.dropped=true;this.run(t);this.to(save.city?'netanya':'roofs',t,.002);
-    if(this.buf.drop){const s=AC.createBufferSource();s.buffer=this.buf.drop;s.connect(musLP);s.start(t);}}
-  else if(want!==this.scene){const bar=this.t0+Math.ceil((t+.03-this.t0)/BARS)*BARS;this.to(want,bar,want==='menu'?.12:.008);}
-  // the whole track is muffled in the menu and in a pause, opens while rolling to the edge, and the acid opens with the combo
+  const racing=race&&race.st==='on',city=save.city&&!racing?'netanya':'roofs';
+  if(!this.scene){this.t0=t+.02;this.to('menu',t+.02,.4);}
+  // the drop: the first landing after rolling off the big word. Every run opens with another song
+  if(play&&!this.dropped&&p.x>WORD_W&&p.st!=='air'){this.dropped=true;if(this.last)this.turn();
+    this.t0=this.last=t;this.was=null;this.to(at(city),t,.002);this.hit(t);this.unpack();}
+  else if(this.dropped){
+    const now={race:!!racing,lives,sky:Math.floor(p.x/5200+.1)},w=this.was||now,bars=(t-this.last)/BARS;this.was=now;let turn=false;
+    if((now.race!==w.race||now.lives<w.lives)&&bars>8||now.sky!==w.sky&&bars>15){turn=this.turn();if(turn)this.last=t;}
+    if(at(city)!==this.scene){const bar=this.t0+Math.ceil((t+.03-this.t0)/BARS)*BARS;this.to(at(city),bar,.004);if(turn){this.hit(bar);this.unpack();}}
+  }else if(this.scene!=='menu'){this.to('menu',this.t0+Math.ceil((t+.03-this.t0)/BARS)*BARS,.12);}
+  // the whole track is muffled in the menu and in a pause, and opens while rolling to the edge
   const f=mode==='pause'?420:this.dropped&&play?19000:mode==='play'?1500*2**(3*clamp(p.x/WORD_W,0,1)):1500;
   musLP.frequency.setTargetAtTime(f,t,this.dropped&&mode==='play'?.004:.12);
-  const c=combo&&mode==='play'?Math.min(1,.4+combo.n*.15):0;acidLP.frequency.setTargetAtTime(800*2**(c*4.4),t,c?.08:.35);
- }};
+  // the acid opens with the combo, and its resonance climbs with it: louder, sharper and higher, all the way to x10
+  const n=combo&&mode==='play'?combo.n:0,c=n?Math.min(1,.4+n*.15):0;this.acid(c,n?Math.min(1,n/TOPX):0,t);
+ },
+ acid(c,q,t){const k=q?.09:.35,sway=Math.sin((t-this.t0)/BARS*Math.PI)*.3;
+  acidLP.frequency.setTargetAtTime(800*2**(c*4.4),t,k);
+  acidPk.frequency.setTargetAtTime(500*2**(q*1.6+(q?sway:0)),t,k);acidPk.Q.setTargetAtTime(2+q*2.5,t,k);acidPk.gain.setTargetAtTime(q?5+q*16:0,t,k);}
+};
 addEventListener('load',()=>music.load());
 addEventListener('pointerup',()=>audio(),{once:true}); // phones allow sound only after a touch
 
