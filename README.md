@@ -15,6 +15,7 @@
 - `near-art.js`: ציורי NEAR
 - `sw.js`: שומר את המשחק בטלפון. בכל עדכון צריך להעלות את המספר ב-`VERSION`
 - `manifest.webmanifest` ו-`icons`: השם והאייקון של האפליקציה
+- `audio`: לופים של המוזיקה, 170 bpm
 - `fonts`: הגופנים Karantina ו-Rubik, ברישיון SIL Open Font License
 
 ציורי NEAR והלוגו שייכים לניר, כל הזכויות שמורות.

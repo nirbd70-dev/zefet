@@ -1,11 +1,12 @@
 // Keeps the whole game on the phone so it opens without internet.
 // Change VERSION with every update; the new files are used from the next launch.
-const VERSION = 'zefet-7';
+const VERSION = 'zefet-8';
 const FILES = ['./', 'index.html', 'near-art.js', 'scores.js', 'manifest.webmanifest',
   'fonts/karantina-hebrew-700-normal.woff2', 'fonts/karantina-latin-700-normal.woff2',
   'fonts/rubik-hebrew-500-normal.woff2', 'fonts/rubik-latin-500-normal.woff2',
   'fonts/rubik-hebrew-700-normal.woff2', 'fonts/rubik-latin-700-normal.woff2',
-  'icons/icon-192.png', 'icons/icon-512.png'];
+  'icons/icon-192.png', 'icons/icon-512.png',
+  'audio/menu.mp3', 'audio/drop.mp3', 'audio/roofs.mp3', 'audio/roofs-acid.mp3', 'audio/netanya.mp3', 'audio/netanya-acid.mp3'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
